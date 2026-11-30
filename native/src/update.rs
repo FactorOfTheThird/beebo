@@ -49,9 +49,12 @@ fn msg(text: &str, style: MESSAGEBOX_STYLE) -> MESSAGEBOX_RESULT {
 }
 
 fn run() -> std::result::Result<(), String> {
-    let json = String::from_utf8_lossy(&get("api.github.com", &format!("/repos/{REPO}/releases/latest"))?).into_owned();
-    let caps = regex::Regex::new(r#""tag_name"\s*:\s*"(v?([^"]+))""#).unwrap().captures(&json).ok_or("No release found.")?;
-    let (tag, latest) = (&caps[1], &caps[2]);
+    let json = match get("api.github.com", &format!("/repos/{REPO}/releases/latest")) {
+        Err(e) if e == "HTTP 404" => String::new(), // no releases published yet
+        r => String::from_utf8_lossy(&r?).into_owned(),
+    };
+    let caps = regex::Regex::new(r#""tag_name"\s*:\s*"(v?([^"]+))""#).unwrap().captures(&json);
+    let (tag, latest) = caps.as_ref().map_or(("", VERSION), |c| (c.get(1).unwrap().as_str(), c.get(2).unwrap().as_str()));
     if !newer(latest, VERSION) {
         msg(&format!("Beebo v{VERSION} is up to date."), MB_ICONINFORMATION);
         return Ok(());
