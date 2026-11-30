@@ -47,7 +47,9 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             WM_TRAY if matches!(lp.0 as u32, WM_RBUTTONUP | WM_LBUTTONUP | WM_CONTEXTMENU) => {
                 let menu = CreatePopupMenu().unwrap();
                 let _ = AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, &HSTRING::from(format!("Beebo v{}", update::VERSION)));
-                let _ = AppendMenuW(menu, MF_STRING, UPDATE_ID, w!("Check for updates"));
+                let (label, on, bold) = update::menu_item();
+                let _ = AppendMenuW(menu, if on { MF_STRING } else { MF_STRING | MF_GRAYED }, UPDATE_ID, &HSTRING::from(label));
+                if bold { let _ = SetMenuDefaultItem(menu, UPDATE_ID as u32, 0); }
                 let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
                 let _ = AppendMenuW(menu, MF_STRING, QUIT_ID, w!("Quit"));
                 let mut p = POINT::default();
@@ -55,9 +57,10 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 let _ = SetForegroundWindow(h);
                 let cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, None, h, None);
                 let _ = DestroyMenu(menu);
-                match cmd.0 as usize { QUIT_ID => PostQuitMessage(0), UPDATE_ID => update::check(), _ => {} }
+                match cmd.0 as usize { QUIT_ID => PostQuitMessage(0), UPDATE_ID => update::click(), _ => {} }
                 return LRESULT(0);
             }
+            WM_TRAY if lp.0 as u32 == NIN_BALLOONUSERCLICK => { if update::menu_item().2 { update::click() } return LRESULT(0) } // "Update available" notification
             // taskbar flash = an app wants attention (new Discord/Teams message, game ready, ...)
             m if m == SHELL_MSG.get() && wp.0 == 0x8006 => push(Input::Flash),
             _ => {}
@@ -109,6 +112,7 @@ fn main() -> Result<()> {
         SHELL_MSG.set(RegisterWindowMessageW(w!("SHELLHOOK")));
         let _ = RegisterShellHookWindow(msgwnd);
         let _ = WTSRegisterSessionNotification(msgwnd, NOTIFY_FOR_THIS_SESSION);
+        update::TRAY_HWND.store(msgwnd.0 as isize, std::sync::atomic::Ordering::Relaxed);
         let ico = include_bytes!("../../bee.ico");
         let icon = CreateIconFromResourceEx(&ico[22..], true, 0x00030000, 32, 32, LR_DEFAULTCOLOR)?;
         let mut nid = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: msgwnd, uID: 1, uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
