@@ -3,6 +3,7 @@
 mod art;
 mod gfx;
 mod senses;
+mod update;
 mod world;
 
 use glam::Vec2;
@@ -26,6 +27,7 @@ thread_local! {
 }
 const WM_TRAY: u32 = WM_APP + 1;
 const QUIT_ID: usize = 1;
+const UPDATE_ID: usize = 2;
 fn push(i: Input) { INPUT.with(|v| v.borrow_mut().push(i)) }
 
 unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -44,13 +46,16 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             WM_SETTINGCHANGE if wp.0 == SPI_SETWORKAREA.0 as usize => push(Input::Layout),
             WM_TRAY if matches!(lp.0 as u32, WM_RBUTTONUP | WM_LBUTTONUP | WM_CONTEXTMENU) => {
                 let menu = CreatePopupMenu().unwrap();
+                let _ = AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, &HSTRING::from(format!("Beebo v{}", update::VERSION)));
+                let _ = AppendMenuW(menu, MF_STRING, UPDATE_ID, w!("Check for updates"));
+                let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
                 let _ = AppendMenuW(menu, MF_STRING, QUIT_ID, w!("Quit"));
                 let mut p = POINT::default();
                 let _ = GetCursorPos(&mut p);
                 let _ = SetForegroundWindow(h);
                 let cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, None, h, None);
                 let _ = DestroyMenu(menu);
-                if cmd.0 as usize == QUIT_ID { PostQuitMessage(0) }
+                match cmd.0 as usize { QUIT_ID => PostQuitMessage(0), UPDATE_ID => update::check(), _ => {} }
                 return LRESULT(0);
             }
             // taskbar flash = an app wants attention (new Discord/Teams message, game ready, ...)
@@ -90,6 +95,8 @@ fn atlas() -> (Vec<u8>, u32, u32) {
 fn main() -> Result<()> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        update::MAIN_THREAD.store(windows::Win32::System::Threading::GetCurrentThreadId(), std::sync::atomic::Ordering::Relaxed);
+        update::cleanup();
         let inst: HINSTANCE = GetModuleHandleW(None)?.into();
         let cls = w!("Beebo");
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: inst, lpszClassName: cls, ..Default::default() });

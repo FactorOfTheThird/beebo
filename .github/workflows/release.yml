@@ -12,6 +12,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Tag matches Cargo.toml version
+        shell: bash
+        run: test "${GITHUB_REF_NAME#v}" = "$(grep -m1 '^version' native/Cargo.toml | cut -d'"' -f2)"
       - run: rustup update stable
       - run: cargo build --release
         working-directory: native

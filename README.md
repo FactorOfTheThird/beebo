@@ -63,6 +63,8 @@ Native Rust (Win32 + Direct3D 11 + DirectComposition). A single exe with no runt
 
 Download `beebo.exe` from the [latest release](../../releases/latest) and run it. Quit from the tray icon.
 
+To update, right-click the tray icon and pick **Check for updates**.
+
 The exe isn't code-signed yet, so Windows SmartScreen may warn on first launch: click **More info → Run anyway**.
 
 Garden state is saved to `%APPDATA%\beebo\`.
