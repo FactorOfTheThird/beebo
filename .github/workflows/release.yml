@@ -18,6 +18,11 @@ jobs:
       - run: rustup update stable
       - run: cargo build --release
         working-directory: native
-      - run: gh release create "${{ github.ref_name }}" native/target/release/beebo.exe --title "${{ github.ref_name }}" --generate-notes
+      - name: Release, described by the annotated tag's message
+        shell: bash
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" native/target/release/beebo.exe --title "$GITHUB_REF_NAME" \
+            --notes "$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

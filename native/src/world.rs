@@ -372,6 +372,8 @@ impl World {
     }
     fn seed(&mut self, x: f32, c: usize) {
         if self.flowers.len() >= MAX_FLOWERS { return }
+        // occasional sport: without it, inheriting a parent's colour drifts the garden to one colour for good
+        let c = if rnd() < 0.2 { (rnd() * PETALS.len() as f32) as usize % PETALS.len() } else { c };
         self.flowers.push(Flower { id: self.next_id, x, c, p: 0.0, grow: 0.0, busy_until: 0.0, phase: rnd() * 6.0 });
         self.next_id += 1;
         self.save();
